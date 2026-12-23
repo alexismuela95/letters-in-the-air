@@ -1,0 +1,7 @@
+__pycache__/
+.pytest_cache/
+.tmp/
+.venv/
+.env
+ESTADO.md
+firmware/compare/*.h

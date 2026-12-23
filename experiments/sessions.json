@@ -1,0 +1,114 @@
+{
+ "repeats": 20,
+ "tilt_error_degrees": {
+  "median": 7.5,
+  "nine_of_ten_below": 34.6
+ },
+ "percent": {
+  "1 to 2": {
+   "letters": 40,
+   "original": {
+    "network": 50.1,
+    "low": 35.0,
+    "high": 62.5,
+    "nearest": 35.0
+   },
+   "letter_only": {
+    "network": 48.0,
+    "low": 37.5,
+    "high": 55.0,
+    "nearest": 55.0
+   }
+  },
+  "3 to 2": {
+   "letters": 40,
+   "original": {
+    "network": 56.4,
+    "low": 40.0,
+    "high": 67.5,
+    "nearest": 45.0
+   },
+   "letter_only": {
+    "network": 48.5,
+    "low": 42.5,
+    "high": 60.0,
+    "nearest": 52.5
+   }
+  },
+  "1 and 3 to 2": {
+   "letters": 40,
+   "original": {
+    "network": 68.4,
+    "low": 57.5,
+    "high": 77.5,
+    "nearest": 45.0
+   },
+   "letter_only": {
+    "network": 51.6,
+    "low": 42.5,
+    "high": 60.0,
+    "nearest": 52.5
+   }
+  },
+  "1 to 3": {
+   "letters": 80,
+   "original": {
+    "network": 58.2,
+    "low": 48.8,
+    "high": 67.5,
+    "nearest": 43.8
+   },
+   "letter_only": {
+    "network": 47.4,
+    "low": 38.8,
+    "high": 58.8,
+    "nearest": 45.0
+   }
+  },
+  "1 and 2 to 3": {
+   "letters": 80,
+   "original": {
+    "network": 60.5,
+    "low": 55.0,
+    "high": 76.2,
+    "nearest": 27.5
+   },
+   "letter_only": {
+    "network": 47.9,
+    "low": 36.2,
+    "high": 55.0,
+    "nearest": 31.2
+   }
+  },
+  "3 to 1": {
+   "letters": 80,
+   "original": {
+    "network": 53.6,
+    "low": 46.2,
+    "high": 62.5,
+    "nearest": 56.2
+   },
+   "letter_only": {
+    "network": 42.8,
+    "low": 37.5,
+    "high": 48.8,
+    "nearest": 50.0
+   }
+  },
+  "2 and 3 to 1": {
+   "letters": 80,
+   "original": {
+    "network": 51.4,
+    "low": 45.0,
+    "high": 60.0,
+    "nearest": 62.5
+   },
+   "letter_only": {
+    "network": 50.3,
+    "low": 41.2,
+    "high": 53.8,
+    "nearest": 56.2
+   }
+  }
+ }
+}

@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Letters in the Air: try the network</title>
+<style>
+:root { --ink:#262626; --grey:#6B6B6B; --pale:#E3E3E3; --blue:#174A7E; --red:#B3402A; --screen:#9BE8F2; }
+* { box-sizing:border-box; }
+body { margin:0; background:#fff; color:var(--ink); font:16px/1.5 "Century Gothic", CenturyGothic, "Trebuchet MS", sans-serif; }
+main { max-width:1060px; margin:0 auto; padding:28px 20px 48px; }
+h1 { font-size:27px; margin:0; } h2 { font-size:17px; margin:0 0 8px; color:var(--blue); }
+p { margin:4px 0 0; color:var(--grey); max-width:72ch; }
+nav { display:flex; gap:22px; margin:22px 0 20px; border-bottom:1px solid var(--pale); }
+nav button { border:0; background:none; padding:8px 0; color:var(--grey); border-bottom:3px solid transparent; margin-bottom:-1px; }
+nav button[aria-selected=true] { color:var(--blue); font-weight:bold; border-color:var(--blue); }
+button { font:inherit; cursor:pointer; } button:focus-visible, canvas:focus-visible { outline:3px solid var(--blue); outline-offset:2px; }
+.top { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.5fr); gap:36px; align-items:start; }
+#pad { width:100%; aspect-ratio:1; border:1.5px solid #BDBDBD; touch-action:none; cursor:crosshair; display:block; }
+#screen { width:100%; aspect-ratio:2; background:#07111A; border:12px solid #1B1B1B; display:block; }
+#net { width:100%; aspect-ratio:1000/330; display:block; }
+.plain { border:1px solid #BDBDBD; background:#fff; padding:6px 16px; margin-top:10px; color:var(--ink); }
+#tests { display:grid; grid-template-columns:repeat(8,1fr); gap:4px; }
+#tests button { border:1px solid transparent; background:none; padding:0; aspect-ratio:1; } #tests button[aria-pressed=true] { border-color:var(--ink); }
+#tests canvas { width:100%; height:100%; display:block; }
+#verdict { min-height:26px; margin-top:8px; color:var(--ink); }
+section.net { margin-top:26px; }
+#wide { overflow-x:auto; }
+[hidden] { display:none !important; }
+@media (max-width:700px) { .top { grid-template-columns:1fr; gap:20px; } main { padding:18px 14px 36px; } h1 { font-size:23px; } #net { width:740px; } }
+</style>
+</head>
+<body>
+<main>
+<h1>Letters in the Air</h1>
+<p>A small neural network recognizes O, L, V and Z. Here it runs in the browser, and you can see each part of the calculation.</p>
+<nav role="tablist">
+<button role="tab" id="tab-draw" aria-selected="true">Draw a letter</button>
+<button role="tab" id="tab-live" aria-selected="false">See the 40 tests of the board</button>
+</nav>
+<div class="top">
+<div id="draw">
+<h2>Write O, L, V or Z</h2>
+<canvas id="pad" width="600" height="600" aria-label="Area to draw a letter with the mouse or a finger"></canvas>
+<button class="plain" id="clear">Clear</button>
+</div>
+<div id="live" hidden>
+<h2>Choose a letter of the live test</h2>
+<div id="tests"></div>
+<p>Blue: the board was right. Red: it was wrong.</p>
+</div>
+<div>
+<h2>The answer on the small screen</h2>
+<canvas id="screen" width="1024" height="512" role="img" aria-label="Screen with the drawing and the percentage of each letter"></canvas>
+<div id="verdict" aria-live="polite"></div>
+</div>
+</div>
+<section class="net">
+<h2>Inside the network</h2>
+<div id="wide"><canvas id="net" width="2000" height="660" role="img" aria-label="Inputs, 32 neurons and the four answers of the network"></canvas></div>
+<p id="explain"></p>
+</section>
+</main>
+<script src="data.js"></script>
+<script>
+const $ = id => document.getElementById(id), BLUE = "#174A7E", RED = "#B3402A", INK = "#262626", GREY = "#6B6B6B", GLOW = "#9BE8F2";
+const FONT = '"Century Gothic", CenturyGothic, "Trebuchet MS", sans-serif';
+let mode = "draw", path = [], down = false, chosen = 0, timer = 0;
+
+function run(model, input) {
+  const x = input.map((v, i) => (v - model.mean[i]) / model.spread[i]);
+  const layer = (w, b, v) => w.map((row, j) => row.reduce((sum, a, i) => sum + a * v[i], b[j]));
+  const hidden = layer(model.W1, model.B1, x).map(v => Math.max(0, v)), out = layer(model.W2, model.B2, hidden);
+  const top = Math.max(...out), e = out.map(v => Math.exp(v - top)), total = e.reduce((a, b) => a + b);
+  return { x, hidden, probability: e.map(v => v / total) };
+}
+function shape(points) {                       // the same steps as shape() in experiments/export_demo.py
+  const d = [0];
+  for (let i = 1; i < points.length; i++) d.push(d[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]));
+  const out = [];
+  for (let n = 0, i = 0; n < 20; n++) {
+    const place = d[d.length - 1] * n / 19;
+    while (i < d.length - 2 && d[i + 1] < place) i++;
+    const part = d[i + 1] > d[i] ? (place - d[i]) / (d[i + 1] - d[i]) : 0;
+    out.push([0, 1].map(k => points[i][k] + part * (points[i + 1][k] - points[i][k])));
+  }
+  const low = [0, 1].map(k => Math.min(...out.map(p => p[k]))), high = [0, 1].map(k => Math.max(...out.map(p => p[k])));
+  const size = Math.max(high[0] - low[0], high[1] - low[1], 1e-9);
+  return out.flatMap(p => [0, 1].map(k => (p[k] - (low[k] + high[k]) / 2) / size * 2));
+}
+function trace(movement) {
+  const points = [[0, 0]];
+  for (let s = 0; s < 20; s++) points.push([points[s][0] + movement[6 * s + 5], points[s][1] + movement[6 * s + 4]]);
+  return points;
+}
+function line(c, points, x, y, size, colour, width, part = 1) {      // y grows upwards in the points
+  if (points.length < 2) return;
+  const low = [0, 1].map(k => Math.min(...points.map(p => p[k]))), high = [0, 1].map(k => Math.max(...points.map(p => p[k])));
+  const f = size / Math.max(high[0] - low[0], high[1] - low[1], 1e-9);
+  c.beginPath();
+  points.slice(0, Math.max(2, Math.ceil(points.length * part))).forEach((p, i) =>
+    c[i ? "lineTo" : "moveTo"](x + (p[0] - (low[0] + high[0]) / 2) * f, y - (p[1] - (low[1] + high[1]) / 2) * f));
+  c.strokeStyle = colour; c.lineWidth = width; c.lineJoin = c.lineCap = "round"; c.stroke();
+}
+function text(c, value, x, y, size, colour, align = "left", bold = false) {
+  c.font = `${bold ? "bold " : ""}${size}px ${FONT}`; c.fillStyle = colour; c.textAlign = align; c.textBaseline = "middle"; c.fillText(value, x, y);
+}
+function screen(points, result, part = 1) {
+  const c = $("screen").getContext("2d");
+  c.clearRect(0, 0, 1024, 512);
+  if (!points.length) { text(c, "Write a letter", 512, 256, 60, GLOW, "center"); return; }
+  line(c, points, 236, 256, 360, GLOW, 14, part);
+  if (!result) return;
+  const best = result.probability.indexOf(Math.max(...result.probability));
+  result.probability.forEach((p, k) => {
+    const y = 88 + k * 112;
+    text(c, DATA.letters[k], 520, y, 62, GLOW, "center", true);
+    c.fillStyle = GLOW; c.globalAlpha = k == best ? 1 : 0.45; c.fillRect(570, y - 24, Math.max(4, 250 * p), 48); c.globalAlpha = 1;
+    text(c, Math.round(100 * p) + "%", 1000, y, 56, GLOW, "right", k == best);
+  });
+}
+function network(result, columns, labels) {
+  const c = $("net").getContext("2d");
+  c.clearRect(0, 0, 2000, 660);
+  if (!result) return;
+  const rows = result.x.length / columns, w = 560 / columns, h = Math.min(56, 340 / rows), y0 = 330 - rows * h / 2;
+  const model = mode == "draw" ? DATA.drawing : DATA.board, most = Math.max(...result.hidden, 1e-9);
+  const limit = Math.max(...result.x.map(Math.abs)), node = j => [1000 + (j % 4) * 62, 92 + Math.floor(j / 4) * 68], answer = k => [1560, 132 + k * 132];
+  const links = [];
+  result.hidden.forEach((v, j) => model.W2.forEach((row, k) => links.push([v * row[j], j, k])));
+  const strongest = Math.max(...links.map(l => Math.abs(l[0])), 1e-9);
+  links.forEach(([v, j, k]) => {
+    if (Math.abs(v) < 0.12 * strongest) return;
+    const [a, b] = node(j), [d, e] = answer(k);
+    c.beginPath(); c.moveTo(a, b); c.bezierCurveTo(a + 190, b, d - 190, e, d - 34, e);
+    c.strokeStyle = v > 0 ? BLUE : RED; c.globalAlpha = 0.12 + 0.6 * Math.abs(v) / strongest; c.lineWidth = 1 + 7 * Math.abs(v) / strongest; c.stroke(); c.globalAlpha = 1;
+  });
+  result.x.forEach((v, i) => {
+    c.fillStyle = "#F0F0F0"; const x = 220 + Math.floor(i / rows) * w, y = y0 + (i % rows) * h; c.fillRect(x, y, w - 2, h - 2);
+    c.globalAlpha = Math.min(1, Math.abs(v) / limit); c.fillStyle = v > 0 ? BLUE : RED; c.fillRect(x, y, w - 2, h - 2); c.globalAlpha = 1;
+  });
+  labels.forEach(([name, row]) => text(c, name, 204, y0 + (row + 0.5) * h, 25, GREY, "right"));
+  text(c, `${result.x.length} numbers`, 500, 36, 30, INK, "center", true); text(c, "32 neurons", 1093, 36, 30, INK, "center", true); text(c, "Answer", 1640, 36, 30, INK, "center", true);
+  result.hidden.forEach((v, j) => {
+    const [x, y] = node(j); c.beginPath(); c.arc(x, y, 23, 0, 7); c.fillStyle = "#EFEFEF"; c.fill();
+    c.globalAlpha = v / most; c.fillStyle = BLUE; c.fill(); c.globalAlpha = 1;
+  });
+  const best = result.probability.indexOf(Math.max(...result.probability));
+  result.probability.forEach((p, k) => {
+    const [x, y] = answer(k), colour = k == best ? BLUE : GREY;
+    text(c, DATA.letters[k], x, y, 46, colour, "center", true); c.fillStyle = k == best ? BLUE : "#D9D9D9"; c.fillRect(x + 44, y - 18, Math.max(4, 210 * p), 36);
+    text(c, Math.round(100 * p) + "%", 1970, y, 36, colour, "right", k == best);
+  });
+}
+function drawPad() {
+  const c = $("pad").getContext("2d");
+  c.clearRect(0, 0, 600, 600);
+  if (!path.length) return;
+  c.beginPath(); path.forEach((p, i) => c[i ? "lineTo" : "moveTo"](p[0], -p[1]));
+  c.strokeStyle = INK; c.lineWidth = 13; c.lineJoin = c.lineCap = "round"; c.stroke();
+}
+function showDrawing() {
+  drawPad();
+  const long = path.length > 1 && path.some(p => Math.hypot(p[0] - path[0][0], p[1] - path[0][1]) > 40);
+  const result = long ? run(DATA.drawing, shape(path)) : null;
+  screen(long ? path : [], result); network(result, 20, [["across", 0], ["up", 1]]);
+  $("verdict").textContent = result ? "" : "One stroke, without lifting the finger.";
+  $("explain").textContent = result ? "The drawing becomes 20 points. Each neuron combines the 40 numbers, and the strongest connections decide the letter. Blue adds to an answer and red subtracts. This network learned shapes: the board uses another one, with the movement of the sensor."
+    : "Draw a letter to see how the numbers move through the network.";
+}
+function showTest(part = 1) {
+  const test = DATA.live[chosen], result = run(DATA.board, test.movement), right = test.asked == test.answer;
+  const seen = part < 1 ? null : result;
+  screen(trace(test.movement), seen, part); network(seen, 20, [["acceleration", 1], ["rotation", 4]]);
+  $("verdict").innerHTML = seen ? `The board asked for <b>${test.asked}</b> and answered <b style="color:${right ? BLUE : RED}">${test.answer}</b>.` : "";
+  $("explain").textContent = "A real letter of the live test, with the network that the board had that day. Each column is 0.1 seconds. Each row is one signal of the sensor: three of acceleration and three of rotation. Blue is positive and red is negative.";
+  [...$("tests").children].forEach((b, i) => b.setAttribute("aria-pressed", i == chosen));
+}
+function play(n) {
+  chosen = n; clearInterval(timer);
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return showTest();
+  let part = 0; showTest(0.05);
+  timer = setInterval(() => { part += 0.06; if (part >= 1) clearInterval(timer); showTest(Math.min(1, part)); }, 60);
+}
+function choose(next) {
+  mode = next; clearInterval(timer);
+  $("draw").hidden = mode != "draw"; $("live").hidden = mode == "draw";
+  $("tab-draw").setAttribute("aria-selected", mode == "draw"); $("tab-live").setAttribute("aria-selected", mode != "draw");
+  mode == "draw" ? showDrawing() : play(chosen);
+}
+const place = e => { const r = $("pad").getBoundingClientRect(); return [(e.clientX - r.left) / r.width * 600, -(e.clientY - r.top) / r.height * 600]; };
+$("pad").addEventListener("pointerdown", e => { down = true; path = [place(e)]; $("pad").setPointerCapture(e.pointerId); showDrawing(); });
+$("pad").addEventListener("pointermove", e => { if (down) { path.push(place(e)); showDrawing(); } });
+["pointerup", "pointercancel"].forEach(name => $("pad").addEventListener(name, () => { down = false; }));
+$("clear").onclick = () => { path = []; showDrawing(); };
+$("tab-draw").onclick = () => choose("draw"); $("tab-live").onclick = () => choose("live");
+DATA.live.forEach((test, n) => {
+  const button = document.createElement("button"), canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 120; button.setAttribute("aria-label", `Test ${n + 1}: asked ${test.asked}, answered ${test.answer}`);
+  line(canvas.getContext("2d"), trace(test.movement), 60, 60, 84, test.asked == test.answer ? BLUE : RED, 7);
+  button.append(canvas); button.onclick = () => play(n); $("tests").append(button);
+});
+choose("draw");
+</script>
+</body>
+</html>

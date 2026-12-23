@@ -1,0 +1,15 @@
+{
+ "letters": 212,
+ "same_letter_in_both_networks": 212,
+ "largest_difference_of_probability": 0.0059,
+ "decimal_equal_to_python": 212,
+ "whole_identical_to_python": 212,
+ "microseconds": {
+  "decimal": 143.9,
+  "whole": 181.3
+ },
+ "bytes": {
+  "decimal": 16976,
+  "whole": 8788
+ }
+}

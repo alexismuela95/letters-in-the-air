@@ -1,0 +1,113 @@
+{
+ "repeats": 20,
+ "first_to_second": {
+  "letters": 40,
+  "right": {
+   "original": {
+    "mean": 20.1,
+    "low": 14,
+    "high": 25
+   },
+   "original_nearest": {
+    "mean": 14.0,
+    "low": 14,
+    "high": 14
+   },
+   "letter_only": {
+    "mean": 19.2,
+    "low": 15,
+    "high": 22
+   },
+   "letter_only_nearest": {
+    "mean": 22.0,
+    "low": 22,
+    "high": 22
+   },
+   "upright": {
+    "mean": 15.9,
+    "low": 13,
+    "high": 21
+   },
+   "upright_nearest": {
+    "mean": 13.0,
+    "low": 13,
+    "high": 13
+   },
+   "both": {
+    "mean": 14.8,
+    "low": 12,
+    "high": 20
+   },
+   "both_nearest": {
+    "mean": 18.0,
+    "low": 18,
+    "high": 18
+   },
+   "network": {
+    "mean": 14.4,
+    "low": 9,
+    "high": 20
+   },
+   "network_nearest": {
+    "mean": 14.3,
+    "low": 8,
+    "high": 19
+   }
+  }
+ },
+ "second_to_first": {
+  "letters": 80,
+  "right": {
+   "original": {
+    "mean": 31.0,
+    "low": 21,
+    "high": 40
+   },
+   "original_nearest": {
+    "mean": 29.0,
+    "low": 29,
+    "high": 29
+   },
+   "letter_only": {
+    "mean": 43.7,
+    "low": 38,
+    "high": 48
+   },
+   "letter_only_nearest": {
+    "mean": 47.0,
+    "low": 47,
+    "high": 47
+   },
+   "upright": {
+    "mean": 27.4,
+    "low": 20,
+    "high": 34
+   },
+   "upright_nearest": {
+    "mean": 23.0,
+    "low": 23,
+    "high": 23
+   },
+   "both": {
+    "mean": 36.4,
+    "low": 30,
+    "high": 45
+   },
+   "both_nearest": {
+    "mean": 42.0,
+    "low": 42,
+    "high": 42
+   },
+   "network": {
+    "mean": 28.7,
+    "low": 19,
+    "high": 35
+   },
+   "network_nearest": {
+    "mean": 29.9,
+    "low": 21,
+    "high": 37
+   }
+  }
+ }
+}
