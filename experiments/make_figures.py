@@ -290,6 +290,95 @@ def cleaning():
     save(fig, "cleaning")
 
 
+def faster():
+    """Time and memory of the same network, measured on the board."""
+    board = json.loads((ROOT / "experiments" / "compare_board.json").read_text(encoding="utf-8"))["Os"]
+    names = (("decimal", "Normal: decimals"), ("whole", "Whole numbers"), ("fast", "Whole numbers, 8 at a time"))
+    ratio = board["microseconds"]["decimal"] / board["microseconds"]["fast"]
+    fig, ax = canvas(1100, 330)
+    heading(ax, f"The same network and the same board: {ratio:.1f} times faster, in half the memory",
+            f"All of them give the same letter in the {board['letters']} recordings. Median time of each answer, measured on the board.")
+    for x, title, group, unit in ((290, "Time", "microseconds", "µs"), (720, "Memory for its numbers", "bytes", "bytes")):
+        ax.text(x, 118, title, fontsize=12.5, weight="bold", color=INK, va="center")
+        largest = max(board[group][key] for key, _ in names)
+        for n, (key, _) in enumerate(names):
+            value, y = board[group][key], 160 + n * 50
+            colour = BLUE if key == "fast" else PALE
+            ax.barh(y, value / largest * 250, left=x, height=30, color=colour)
+            ax.text(x + value / largest * 250 + 10, y, f"{value:,.0f} {unit}", fontsize=12.5, va="center",
+                    weight="bold" if key == "fast" else "normal", color=BLUE if key == "fast" else GREY)
+    for n, (key, name) in enumerate(names):
+        ax.text(275, 160 + n * 50, name, fontsize=12.5, ha="right", va="center", color=BLUE if key == "fast" else INK,
+                weight="bold" if key == "fast" else "normal")
+    save(fig, "faster")
+
+
+def eight_at_a_time():
+    fig, ax = canvas(1100, 350)
+    heading(ax, "One instruction of the processor does 8 products at once",
+            "A neuron multiplies 120 inputs by 120 weights and adds the results. Loading the numbers takes two more instructions.")
+    side, gap = 34, 6
+    for y, title, together in ((150, "Normal", 1), (265, "Vector", 8)):
+        colour = BLUE if together == 8 else GREY
+        ax.text(30, y - 10, title, fontsize=14, weight="bold", color=colour, va="center")
+        ax.text(30, y + 14, "8 products at a time" if together == 8 else "1 product at a time", fontsize=11, color=GREY, va="center")
+        for i in range(16):
+            x = 240 + i * (side + gap)
+            done = i < together
+            ax.add_patch(plt.Rectangle((x, y - side / 2), side, side, facecolor=colour if done else "white", edgecolor=colour if done else PALE, lw=1.2))
+        ax.text(240 + 16 * (side + gap) + 4, y, "...", fontsize=14, color=GREY, va="center")
+        ax.text(925, y - 10, f"{120 // together} steps", fontsize=16, weight="bold", color=colour, va="center")
+        ax.text(925, y + 14, "for each neuron", fontsize=11, color=GREY, va="center")
+    ax.text(240, 205, "In dark, what one step calculates", fontsize=11, color=GREY, va="center")
+    save(fig, "eight-at-a-time")
+
+
+def overflow():
+    data = json.loads((ROOT / "experiments" / "overflow.json").read_text(encoding="utf-8"))
+    changed, total = data["letters_changed_with_16_bit_sums"], data["letters"]
+    fig, ax = canvas(1100, 430)
+    heading(ax, f"If the sums do not fit, {changed} of {total} letters change without any warning",
+            "The sum of one neuron with a real recording. The network was designed for 32 bits. In 16, the sum starts again from the other end.")
+    chart = fig.add_axes((0.085, 0.13, 0.62, 0.62))
+    chart.plot(np.array(data["sum"]) / 1000, color=BLUE, lw=2.2)
+    chart.plot(np.array(data["sum_in_16_bits"]) / 1000, color=RED, lw=1.4)
+    chart.spines[["top", "right"]].set_visible(False)
+    chart.spines[["left", "bottom"]].set_color(PALE)
+    chart.tick_params(colors=GREY, labelsize=10.5, length=0)
+    chart.set_xlabel("Inputs already added, of 120", fontsize=11, color=GREY)
+    chart.set_ylabel("Sum, in thousands", fontsize=11, color=GREY)
+    chart.set_xlim(0, 120)
+    chart.text(121, data["sum"][-1] / 1000, "Correct sum", fontsize=12, weight="bold", color=BLUE, va="center", clip_on=False)
+    chart.text(121, data["sum_in_16_bits"][-1] / 1000, "Sum in 16 bits", fontsize=12, weight="bold", color=RED, va="center", clip_on=False)
+    ax.text(930, 205, f"{changed / total:.0%}", fontsize=34, weight="bold", color=RED, va="center")
+    ax.text(930, 250, "of the letters\nwould be different", fontsize=12, color=GREY, va="center", linespacing=1.4)
+    save(fig, "overflow")
+
+
+
+def three_ways():
+    board = json.loads((ROOT / "experiments" / "compare_board.json").read_text(encoding="utf-8"))["Os"]
+    normal, fast = ((board["microseconds"][key], board["bytes"][key]) for key in ("decimal", "fast"))
+    fig, ax = canvas(1100, 390)
+    heading(ax, "Cascabel does not make the network faster: it checks the fast version",
+            "Three ways to put the same network on the board.")
+    for x, text in ((330, "Time"), (480, "Memory"), (660, "Can a sum overflow without notice?")):
+        ax.text(x, 122, text, fontsize=12, color=GREY, va="center")
+    rows = (("Leave it normal", "Decimals", normal, "Not a risk here: decimals have a very high limit", INK, INK),
+            ("Only make it fast", "Whole numbers, 8 at a time", fast, "Yes, if a limit is calculated wrong", INK, RED),
+            ("Fast, with Cascabel", "The same, with its sums checked", fast, "No. The program is rejected before loading it", BLUE, BLUE))
+    for n, (name, detail, (time, size), answer, colour, last) in enumerate(rows):
+        y = 175 + n * 72
+        ax.plot([30, 1070], [y - 36, y - 36], color=PALE, lw=1)
+        weight = "bold" if n == 2 else "normal"
+        ax.text(30, y - 10, name, fontsize=14, weight="bold", color=colour, va="center")
+        ax.text(30, y + 13, detail, fontsize=11, color=GREY, va="center")
+        ax.text(330, y, f"{time:.0f} µs", fontsize=14, weight=weight, color=colour, va="center")
+        ax.text(480, y, f"{size:,} bytes", fontsize=14, weight=weight, color=colour, va="center")
+        ax.text(660, y, answer, fontsize=12, weight=weight, color=last, va="center")
+    save(fig, "three-ways")
+
+
 if __name__ == "__main__":
     (ROOT / "images").mkdir(exist_ok=True)
     letters()
@@ -301,3 +390,7 @@ if __name__ == "__main__":
     examples()
     live()
     cleaning()
+    faster()
+    eight_at_a_time()
+    overflow()
+    three_ways()

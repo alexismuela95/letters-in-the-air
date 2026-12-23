@@ -19,7 +19,7 @@
 #define RECORD 2
 #define MODE GUESS
 
-// 1: the network written in Cascabel, with whole numbers. 0: the decimal network.
+// 1: the whole numbers that Cascabel verified, calculated 8 at a time (fast.h). 0: the decimal network.
 #define CASCABEL 1
 
 #include <heltec_unofficial.h>
@@ -30,6 +30,7 @@
 #if MODE != RECORD
 #include "network.h"
 #include "whole.h"
+#include "fast.h"
 float probability[OUTPUTS];
 bool has_answer = false;
 #endif
@@ -273,7 +274,7 @@ void loop() {
     }
 #if MODE != RECORD
     uint32_t begin = micros();
-    int k = CASCABEL ? guess_cascabel(movement, probability) : guess(movement, probability);
+    int k = CASCABEL ? guess_fast(movement, probability) : guess(movement, probability);
     uint32_t duration = micros() - begin;
     has_answer = true;
 #endif

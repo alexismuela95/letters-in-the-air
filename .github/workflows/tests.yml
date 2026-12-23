@@ -12,3 +12,20 @@ jobs:
           python-version: "3.12"
       - run: pip install -r requirements.txt
       - run: python -m pytest -q
+  cascabel:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cascabel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[test]"
+      - run: python -m pytest -q
+      - run: python tests/random_programs.py 150 --seed 1
+      - name: The network of the board is the one that Cascabel writes
+        run: |
+          cascabel header letters.cas -o /tmp/network_whole.h --timeout-ms 60000
+          diff /tmp/network_whole.h ../firmware/letters/network_whole.h

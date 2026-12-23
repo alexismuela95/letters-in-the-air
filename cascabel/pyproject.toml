@@ -1,0 +1,26 @@
+[project]
+name = "cascabel"
+version = "0.1.0"
+description = "A small language for the Heltec WiFi LoRa 32 V3 that proves the program before it is loaded"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Alexis Muela" }]
+dependencies = ["lark>=1.2.2", "z3-solver>=4.13"]
+
+[project.optional-dependencies]
+test = ["pytest>=8.3"]
+
+[project.scripts]
+cascabel = "cascabel.cli:main"
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["cascabel"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

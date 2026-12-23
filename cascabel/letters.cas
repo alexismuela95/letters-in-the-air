@@ -3,9 +3,6 @@
 //
 // Cascabel proves, for every possible movement and not only for the recorded ones, that no sum
 // overflows, that no index leaves its table and that nothing is divided by zero.
-board heltec_wifi_lora_32_V3;
-pin_config "pin_config.h";
-
 struct Answer {
     letter: u8(0..=3),
     thousandths: [i32(0..=1000); 4],

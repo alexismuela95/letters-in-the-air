@@ -1,0 +1,58 @@
+// A radio packet with a sequence number, two voltages and a checksum.
+// Cascabel proves that it fits in the packet and that its time in the air is within the budget.
+board heltec_wifi_lora_32_V3;
+pin_config "pin_config.h";
+lora_config sf 9 bw 125 cr 7 max_payload 32 airtime_budget_ms 400;
+
+struct Packet {
+    size: u8(1..=32),
+    data: [u8; 32],
+}
+
+fn pack(number: u16, battery_mv: u16(0..=5000), sensor_mv: u16(0..=3300)) -> Packet
+    ensures { result.size == 7 }
+{
+    let mut bytes: [u8; 32] = [0; 32];
+    bytes[0] = (number / 256) as u8;
+    bytes[1] = (number % 256) as u8;
+    bytes[2] = (battery_mv / 256) as u8;
+    bytes[3] = (battery_mv % 256) as u8;
+    bytes[4] = (sensor_mv / 256) as u8;
+    bytes[5] = (sensor_mv % 256) as u8;
+    let mut sum: u16(0..=1530) = 0;
+    for i in 0..6 invariant { sum <= i * 255 } {
+        sum = sum + (bytes[i] as u16(0..=255));
+    }
+    bytes[6] = (sum % 256) as u8;
+    return Packet { size: 7, data: bytes };
+}
+
+fn size_to_send(packet: Packet) -> u8(1..=32)
+{
+    lora_tx_len(packet.size);  // Cascabel proves that it is not over max_payload
+    return packet.size;
+}
+
+sketch_glue <<<
+// The frequencies and the power that can be used depend on the country.
+static const float FREQUENCY_MHZ = 915.0f;
+static uint16_t number = 0;
+
+void setup() {
+  heltec_setup();
+  RADIOLIB_OR_HALT(radio.begin());
+  RADIOLIB_OR_HALT(radio.setFrequency(FREQUENCY_MHZ));
+  RADIOLIB_OR_HALT(radio.setBandwidth(125.0));
+  RADIOLIB_OR_HALT(radio.setSpreadingFactor(9));
+  RADIOLIB_OR_HALT(radio.setCodingRate(7));
+}
+
+void loop() {
+  heltec_loop();
+  uint16_t battery = (uint16_t)i32_clamp((int32_t)(heltec_vbat() * 1000.0f), 0, 5000);
+  uint16_t sensor = (uint16_t)i32_clamp((int32_t)analogReadMilliVolts(STD_ADC_PIN), 0, 3300);
+  Packet packet = pack(number++, battery, sensor);
+  radio.transmit(packet.data.data, size_to_send(packet));
+  heltec_delay(15000);
+}
+>>>

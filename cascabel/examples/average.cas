@@ -1,0 +1,14 @@
+// The average of four readings. Without the ranges, the sum could overflow.
+//
+//     cascabel check examples/average.cas
+//     cascabel header examples/average.cas -o average.h
+
+fn average(readings: [i32(0..=4095); 4]) -> i32(0..=4095)
+    ensures { result * 4 <= readings[0] + readings[1] + readings[2] + readings[3] }
+{
+    let mut sum: i32(0..=16380) = 0;
+    for i in 0..4 {
+        sum = sum + readings[i];
+    }
+    return sum / 4;
+}

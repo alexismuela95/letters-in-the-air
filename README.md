@@ -1,6 +1,6 @@
 # Letters in the Air
 
-I write a letter in the air with a small board in the hand, and a neural network inside the board guesses which one it is. It does not need internet or a computer.
+I write a letter in the air with a small board in the hand, and a neural network inside the board guesses which one it is. It does not need internet or a computer. A second version of the network answers 3.5 times faster on the same board and keeps its numbers in half the memory.
 
 ![The board on the breadboard, with the motion sensor on the right. The screen shows a moment of the live test: it asks for an L, and the previous answer was V with 99%](images/board.jpg)
 
@@ -37,6 +37,39 @@ In each round, the network compares its answers with the correct letters. Backpr
 
 The two lines show the main problem of this project. The error with the letters used to learn is almost zero, but the error with new letters stops decreasing. **The network memorized part of my recordings, and it needs more variety.**
 
+## A faster version for the same board
+
+The board has a small processor, and I wanted to know how much more it could do. Three versions of the same network were measured on the board with 212 recorded letters.
+
+![Time and memory of the three versions. Normal with decimals: 149 microseconds and 16,976 bytes. Whole numbers: 193 and 8,788. Whole numbers, 8 at a time: 43 and 8,788](images/faster.png)
+
+1. **Decimals.** This is the normal version.
+2. **Whole numbers.** The inputs and the weights were converted to whole numbers. They need half the memory, but the calculation was slower.
+3. **Whole numbers, 8 at a time.** The processor of this board, the ESP32-S3, has instructions that multiply 8 pairs of whole numbers at once. The normal program does not use them.
+
+![A neuron has 120 products. The normal way does 1 at a time, in 120 steps. The vector way does 8 at a time, in 15 steps](images/eight-at-a-time.png)
+
+The three versions gave the same letter in the 212 recordings. The program of the board uses the third one. All the measurements are in [Experiments](docs/experiments.md#three-versions-of-the-network).
+
+### The problem of whole numbers
+
+A whole number has a maximum. When a sum exceeds it, the processor does not show an error and continues with a wrong number. This network needs sums of 32 bits. The figure shows the result of keeping them in 16 bits.
+
+![The correct sum of a neuron reaches 1.4 million. In 16 bits it stays between -32,768 and 32,767. 164 of 212 letters change](images/overflow.png)
+
+To avoid this, I made [Cascabel](cascabel/README.md), a small language that checks the calculation before the program is loaded on the board. It verifies that every sum fits, for any value of the sensor and not only for my recordings. The version of 16 bits is rejected.
+
+### When it is useful
+
+![Three ways to use the same network. Normal: 149 microseconds, without this risk. Only fast: 43 microseconds, but a sum can overflow without notice. Fast with Cascabel: 43 microseconds, with the sums checked](images/three-ways.png)
+
+For four letters, the normal version is enough: a letter takes two seconds to write, and the difference is 0.1 milliseconds. The fast version with Cascabel makes more sense in two cases:
+
+- **A larger network,** with more letters or more neurons, on the same board.
+- **A sensor that works alone in the field.** Nobody is there to notice a wrong number, so it is better to find the error before the installation.
+
+These two cases have not been tested yet.
+
 ## Tests
 
 ![The 40 letters of the live test as small screens, with the answer and its percentage. 21 are correct](images/screens.png)
@@ -62,28 +95,8 @@ After these tests I trained the network that is now in the program with the 200 
 
 ## Hardware
 
-- **The network runs in less than 0.2 milliseconds** on an ESP32-S3. A letter takes two seconds to write, so the network is not the slow part.
 - **The limits are in the measurement:** loose breadboard cables, a sensor that drifts, and a hand that never holds the board in the same way.
 - **The screen of the board draws the movement** and shows the four percentages, like the demo.
-
-## The network in Cascabel
-
-Cascabel is a language that I am developing for this board, inspired by [Rattle](https://github.com/anthropics/rattle). Before a program is loaded, it proves with [Z3](https://github.com/Z3Prover/z3) that certain errors cannot occur. I wrote the network again in this language, with whole numbers instead of decimals: [`letters.cas`](cascabel/letters.cas).
-
-| On the same board, with 212 letters | Decimal network | Cascabel |
-|---|--:|--:|
-| Letter answered | reference | **the same in 212 of 212** |
-| Largest difference of probability | reference | 0.6 percentage points |
-| Memory of the numbers | 16,976 bytes | **8,788 bytes** |
-| Time of the calculation | **0.14 ms** | 0.18 ms |
-
-- **The same answer is not guaranteed.** With my recordings and invented noise, 4 of 10,000 letters changed. They were almost ties between two letters. With random movements the difference can be larger.
-- **It is safer, not faster.** Cascabel proved, for every possible movement, that no sum overflows, no index leaves its table and nothing is divided by zero. The ESP32-S3 has a decimal unit, so whole numbers did not save time.
-- **The checks work.** I introduced five errors on purpose, and Cascabel rejected the five with an example of the failure.
-- **The proof has a limit.** It covers the program in Cascabel, not the C++ compiler or the sensor. It also does not say if the letter is correct.
-- **Next improvement:** the weights only need 8 bits, but Cascabel does not have that type yet. A manual test on the board used 4,820 bytes, with the same answers and without losing speed.
-
-The program of the board uses this version. Cascabel is not published yet, so the generated code is included in [`network_whole.h`](firmware/letters/network_whole.h).
 
 ## Build it
 
@@ -104,6 +117,8 @@ python record.py serial.txt data/my_recordings.csv
 
 ## Repeat the results
 
+It needs Python 3.10 or later.
+
 ```bash
 pip install -r requirements.txt
 python network.py                      # trains the network and writes model.h
@@ -112,8 +127,9 @@ python experiments/live.py             # repeats the live test with the 40 saved
 python experiments/cleaning.py         # compares the cleaning methods, about one minute
 python experiments/sessions.py         # compares the three sessions, less than a minute
 python experiments/export_cascabel.py  # writes the network in Cascabel and compares its answers
+python experiments/fast_network.py     # compares the networks of 16 and 8 bits, less than a minute
 python experiments/export_demo.py      # prepares the networks of the demo
 python -m pytest
 ```
 
-Author: [Alexis Muela](https://github.com/alexismuela95). Code under the [MIT License](LICENSE).
+Author: [Alexis Muela](https://github.com/alexismuela95). Code under the [MIT License](LICENSE). The folder [`cascabel`](cascabel) uses the [Apache License 2.0](cascabel/LICENSE).

@@ -1,0 +1,165 @@
+start: item*
+
+?item: board_decl
+     | pin_config_decl
+     | gpio_decl
+     | i2c_decl
+     | spi_decl
+     | lora_config_decl
+     | const_decl
+     | struct_decl
+     | enum_decl
+     | fn_decl
+     | cpp_block_decl
+
+board_decl: "board" IDENT ";"
+pin_config_decl: "pin_config" STRING ";"
+gpio_decl: "use_gpio" IDENT "=" pin_ref ";"
+i2c_decl: "use_i2c" IDENT "at" INT_LIT who_am_i_clause? ";"
+who_am_i_clause: "who_am_i" INT_LIT "expect" "[" int_range_item ("," int_range_item)* ","? "]"
+int_range_item: INT_LIT "..=" INT_LIT -> int_range_span
+              | INT_LIT               -> int_range_single
+
+spi_decl: "use_spi" IDENT "bus" IDENT "cs" pin_ref "sck" pin_ref "miso" pin_ref "mosi" pin_ref ";"
+lora_config_decl: "lora_config" "sf" INT_LIT "bw" number_lit "cr" INT_LIT "max_payload" INT_LIT "airtime_budget_ms" number_lit ";"
+
+?pin_ref: INT_LIT -> pin_int
+        | IDENT   -> pin_macro
+
+?number_lit: FLOAT_LIT | INT_LIT
+
+const_decl: "const" IDENT ":" type_spec "=" expr ";"
+struct_decl: "struct" IDENT "{" field_decl_list? "}"
+field_decl_list: field_decl ("," field_decl)* ","?
+field_decl: IDENT ":" type_spec
+
+enum_decl: "enum" IDENT "{" ident_list? "}"
+ident_list: IDENT ("," IDENT)* ","?
+
+attr: "#" "[" IDENT "]"
+fn_decl: attr* "fn" IDENT "(" param_list? ")" ret_type? contract* block
+param_list: param ("," param)* ","?
+param: IDENT ":" type_spec
+ret_type: "->" type_spec
+?contract: "requires" "{" expr "}" -> requires_clause
+         | "ensures" "{" expr "}"  -> ensures_clause
+
+cpp_block_decl: SKETCH_GLUE
+
+?type_spec: INT_BASE "(" signed_int "..=" signed_int ")" -> int_range_type
+          | INT_BASE                                     -> int_base_type
+          | "q15" "(" signed_float "..=" signed_float ")" -> q15_range_type
+          | "q15"                                        -> q15_base_type
+          | "bool"                                       -> bool_type
+          | "void"                                       -> void_type
+          | "[" type_spec ";" INT_LIT "]"                -> array_type
+          | IDENT                                        -> named_type
+
+signed_int: "-" INT_LIT -> neg_int
+          | INT_LIT     -> pos_int
+
+signed_float: "-" number_lit -> neg_float
+            | number_lit     -> pos_float
+
+block: "{" stmt* "}"
+
+?stmt: let_stmt
+     | assign_stmt
+     | if_stmt
+     | for_stmt
+     | while_stmt
+     | return_stmt
+     | prove_stmt
+     | expr_stmt
+
+let_stmt: "let" MUT? IDENT ":" type_spec "=" expr ";"
+MUT: "mut"
+
+assign_stmt: postfix_expr "=" expr ";"
+
+if_stmt: "if" cond_expr block ("else" (if_stmt | block))?
+for_stmt: "for" IDENT "in" cond_expr ".." cond_expr invariant_clause* block
+invariant_clause: "invariant" "{" expr "}"
+while_stmt: ("while" cond_expr block) | ("loop" block)
+return_stmt: "return" expr? ";"
+prove_stmt: "prove" "!" "{" expr "}" ";"
+expr_stmt: expr ";"
+
+?expr: quant_expr
+     | implies_expr
+
+?quant_expr: QUANT_KW IDENT "in" cond_expr ".." cond_expr "=>" expr
+QUANT_KW.2: /\b(forall|exists)\b/
+
+?implies_expr: or_expr ("==>" implies_expr)?
+?or_expr: and_expr ("||" and_expr)*
+?and_expr: cmp_expr ("&&" cmp_expr)*
+?cmp_expr: add_expr (CMP_OP add_expr)?
+?add_expr: mul_expr (ADD_OP mul_expr)*
+?mul_expr: unary_expr (MUL_OP unary_expr)*
+?unary_expr: UNARY_OP unary_expr
+           | cast_expr
+?cast_expr: postfix_expr ("as" type_spec)?
+?postfix_expr: atom
+             | postfix_expr "." IDENT         -> field_access
+             | postfix_expr "[" expr "]"      -> index_access
+
+?atom: INT_LIT                                -> int_lit
+     | FLOAT_LIT                              -> float_lit
+     | BOOL_LIT                               -> bool_lit
+     | IDENT "::" IDENT                       -> enum_lit
+     | IDENT "(" arg_list? ")"                -> call_expr
+     | IDENT "{" struct_field_list? "}"       -> struct_lit
+     | "[" expr ";" INT_LIT "]"               -> array_repeat_lit
+     | "[" arg_list? "]"                      -> array_lit
+     | IDENT                                  -> var_ref
+     | "(" expr ")"
+
+// Condition expression without unparenthesized StructLit to avoid `if x { ... }` ambiguity
+?cond_expr: cond_implies
+?cond_implies: cond_or ("==>" cond_implies)?
+?cond_or: cond_and ("||" cond_and)*
+?cond_and: cond_cmp ("&&" cond_cmp)*
+?cond_cmp: cond_add (CMP_OP cond_add)?
+?cond_add: cond_mul (ADD_OP cond_mul)*
+?cond_mul: cond_unary (MUL_OP cond_unary)*
+?cond_unary: UNARY_OP cond_unary
+           | cond_cast
+?cond_cast: cond_postfix ("as" type_spec)?
+?cond_postfix: cond_atom
+             | cond_postfix "." IDENT         -> field_access
+             | cond_postfix "[" expr "]"      -> index_access
+?cond_atom: INT_LIT                           -> int_lit
+          | FLOAT_LIT                         -> float_lit
+          | BOOL_LIT                          -> bool_lit
+          | IDENT "::" IDENT                  -> enum_lit
+          | IDENT "(" arg_list? ")"           -> call_expr
+          | "[" expr ";" INT_LIT "]"          -> array_repeat_lit
+          | "[" arg_list? "]"                 -> array_lit
+          | IDENT                             -> var_ref
+          | "(" expr ")"
+
+arg_list: expr ("," expr)* ","?
+struct_field_list: struct_field ("," struct_field)* ","?
+struct_field: IDENT ":" expr
+
+CMP_OP: "==" | "!=" | "<=" | ">=" | "<" | ">"
+ADD_OP: "+" | "-"
+MUL_OP: "*" | "/" | "%"
+UNARY_OP: "-" | "!" | "*" | "&"
+
+INT_BASE.2: /\b(u8|u16|u32|i16|i32)\b/
+BOOL_LIT.2: /\b(true|false)\b/
+FLOAT_LIT.2: /\d+\.\d+/
+INT_LIT: /0x[0-9a-fA-F]+|\d+/
+IDENT: /[a-zA-Z_][a-zA-Z0-9_]*/
+STRING: /"([^"\\]|\\.)*"/
+SKETCH_GLUE.3: /sketch_glue\s*<<<[\s\S]*?>>>/
+
+COMMENT_LINE: /\/\/[^\n]*/
+COMMENT_BLOCK: /\/\*[\s\S]*?\*\//
+WS: /[ \t\r\n]+/
+
+%ignore WS
+%ignore COMMENT_LINE
+%ignore COMMENT_BLOCK

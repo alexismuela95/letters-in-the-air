@@ -1,0 +1,33 @@
+// An LED that changes its state, on a pin that Cascabel checks against the pins of the board.
+board heltec_wifi_lora_32_V3;
+pin_config "pin_config.h";
+use_gpio led = STD_DIG_PIN;
+
+fn other(state: u8(0..=1)) -> u8(0..=1)
+    ensures { result != state }
+{
+    return 1 - state;
+}
+
+fn step(state: u8(0..=1)) -> u8(0..=1)
+    ensures { result != state }
+{
+    let next: u8(0..=1) = other(state);
+    gpio_write(led, next == 1);
+    delay_ms(500);
+    return next;
+}
+
+sketch_glue <<<
+static uint8_t state = 0;
+
+void setup() {
+  heltec_setup();
+  gpio_mode(STD_DIG_PIN, true);
+}
+
+void loop() {
+  heltec_loop();
+  state = step(state);
+}
+>>>

@@ -1,15 +1,60 @@
 {
- "letters": 212,
- "same_letter_in_both_networks": 212,
- "largest_difference_of_probability": 0.0059,
- "decimal_equal_to_python": 212,
- "whole_identical_to_python": 212,
- "microseconds": {
-  "decimal": 143.9,
-  "whole": 181.3
+ "Os": {
+  "letters": 212,
+  "same_letter_as_decimal": {
+   "whole": 212,
+   "fast": 212,
+   "fast8": 212
+  },
+  "largest_difference_of_probability": {
+   "whole": 0.0059,
+   "fast": 0.0059,
+   "fast8": 0.0515
+  },
+  "decimal_equal_to_python": 212,
+  "whole_identical_to_python": 212,
+  "fast_identical_to_python": 212,
+  "fast8_identical_to_python": 212,
+  "microseconds": {
+   "decimal": 149.0,
+   "whole": 193.2,
+   "fast": 43.1,
+   "fast8": 33.2
+  },
+  "bytes": {
+   "decimal": 16976,
+   "whole": 8788,
+   "fast": 8788,
+   "fast8": 5076
+  }
  },
- "bytes": {
-  "decimal": 16976,
-  "whole": 8788
+ "O3": {
+  "letters": 212,
+  "same_letter_as_decimal": {
+   "whole": 212,
+   "fast": 212,
+   "fast8": 212
+  },
+  "largest_difference_of_probability": {
+   "whole": 0.0059,
+   "fast": 0.0059,
+   "fast8": 0.0515
+  },
+  "decimal_equal_to_python": 212,
+  "whole_identical_to_python": 212,
+  "fast_identical_to_python": 212,
+  "fast8_identical_to_python": 212,
+  "microseconds": {
+   "decimal": 131.6,
+   "whole": 162.4,
+   "fast": 32.1,
+   "fast8": 30.2
+  },
+  "bytes": {
+   "decimal": 16976,
+   "whole": 8788,
+   "fast": 8788,
+   "fast8": 5076
+  }
  }
 }

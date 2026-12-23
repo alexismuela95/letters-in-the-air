@@ -60,6 +60,22 @@ I recorded 80 new letters on the evening of the live test. This time the program
 
 All the combinations are in [`sessions.json`](../experiments/sessions.json).
 
+## Three versions of the network
+
+The same 212 letters were calculated on the board with each version. Each time is the average of 20 repetitions in a row, and the table shows the median of the 212 letters.
+
+| | Decimals | Whole numbers | **8 at a time** | 16 at a time |
+|---|--:|--:|--:|--:|
+| Time, normal optimization of Arduino | 149 µs | 193 µs | **43 µs** | 33 µs |
+| Time, maximum optimization | 132 µs | 162 µs | **32 µs** | 30 µs |
+| Memory for the numbers of the network | 16,976 bytes | 8,788 bytes | **8,788 bytes** | 5,076 bytes |
+| Same letter as with decimals | reference | 212 of 212 | **212 of 212** | 212 of 212 |
+| Largest difference of probability | reference | 0.6 points | **0.6 points** | 5.2 points |
+
+- **The version of 8 at a time was selected.** The version of 16 saves more memory, but its inputs have only 8 bits. With 10,000 recordings with added noise, it changed 30 letters, and the other one 6. Its scale was also selected with the 212 letters of the table, so its result is optimistic.
+- **The comparison has a limit.** The version with decimals is normal C++. It was not compared with a library that optimizes decimals.
+- **Cascabel checks the calculation, not the vector instructions.** They were compared on the board and gave exactly the same numbers in the 212 letters. The automatic tests of GitHub cannot repeat this part, because it needs the processor of the board.
+
 ## Limitations
 
 - All the recordings are from one person. Another person can obtain a different result.
